@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Call Scripts from Excel</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background: orange; color: white; text-align: center; padding: 20px; }
+    select, button { font-size: 1em; padding: 10px; margin-top: 10px; }
+    pre { background: #222; color: #ddd; padding: 15px; white-space: pre-wrap; text-align: left; display: none; }
+  </style>
+</head>
+<body>
+
+  <h2>Call Scripts Viewer</h2>
+  
+  <div id="controls" style="display:none;">
+    <br>
+    <label>Client</label>
+    <select id="clients" onchange="loadScripts()">
+      <option value="">-- Select Client --</option>
+    </select>
+
+    <label>Script</label>
+    <select id="scripts" onchange="showScript()">
+      <option value="">-- Select Script --</option>
+    </select>
+
+    <pre id="scriptBox"></pre>
+    <button id="copyBtn" onclick="copyScript()" style="display:none;">Copy Script</button>
+  </div>
+
+  <script>
+    let scriptData = {};
+
+    // 🔹 Auto-load Excel file (must be in same folder or served from a URL)
+    const excelPath = "Excel data.xlsx"; // change this path as needed
+
+    fetch(excelPath)
+      .then(res => res.arrayBuffer())
+      .then(data => {
+        const workbook = XLSX.read(data, { type: 'array' });
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        const jsonData = XLSX.utils.sheet_to_json(sheet);
+
+        scriptData = {};
+
+        jsonData.forEach(row => {
+          const client = row['Client']?.trim().toLowerCase();
+          const scriptType = row['Script Type']?.trim().toLowerCase();
+          const content = row['Script Content']?.trim();
+
+          if (!client || !scriptType || !content) return;
+
+          if (!scriptData[client]) scriptData[client] = {};
+          scriptData[client][scriptType] = content;
+        });
+
+        populateClients();
+        document.getElementById('controls').style.display = 'block';
+      })
+      .catch(err => {
+        alert("Error loading Excel file: " + err);
+      });
+
+    function populateClients() {
+      const clientDropdown = document.getElementById('clients');
+      clientDropdown.innerHTML = '<option value="">-- Select Client --</option>';
+      Object.keys(scriptData).forEach(client => {
+        const option = document.createElement('option');
+        option.value = client;
+        option.text = client.charAt(0).toUpperCase() + client.slice(1);
+        clientDropdown.appendChild(option);
+      });
+    }
+
+    function loadScripts() {
+      const client = document.getElementById('clients').value;
+      const scriptsDropdown = document.getElementById('scripts');
+      scriptsDropdown.innerHTML = '<option value="">-- Select Script --</option>';
+      document.getElementById('scriptBox').style.display = 'none';
+      document.getElementById('copyBtn').style.display = 'none';
+
+      if (client && scriptData[client]) {
+        Object.keys(scriptData[client]).forEach(type => {
+          const option = document.createElement('option');
+          option.value = type;
+          option.text = type.charAt(0).toUpperCase() + type.slice(1);
+          scriptsDropdown.appendChild(option);
+        });
+      }
+    }
+
+    function showScript() {
+      const client = document.getElementById('clients').value;
+      const type = document.getElementById('scripts').value;
+      const box = document.getElementById('scriptBox');
+      const button = document.getElementById('copyBtn');
+
+      if (client && type && scriptData[client][type]) {
+        box.innerText = scriptData[client][type];
+        box.style.display = 'block';
+        button.style.display = 'inline-block';
+      } else {
+        box.style.display = 'none';
+        button.style.display = 'none';
+      }
+    }
+
+    function copyScript() {
+      navigator.clipboard.writeText(document.getElementById('scriptBox').innerText)
+        .then(() => alert('Script copied!'));
+    }
+  </script>
+
+</body>
+</html>
